@@ -51,6 +51,62 @@ gh pr create --base main --head exp/rf-tuned     # Goal 3 -> PR #1
 | exp/rf-tuned | 200 | 8 | 0.9000 |
 | merged main | 200 | 5 | 0.9000 |
 
+## GitLab Flow
+
+Feature branches merge into `main`; changes are then **promoted downstream**
+through environment branches via pull requests. Nothing is committed directly
+to `pre-production` or `production` ("upstream first": a bug fix goes into
+`main` first and is promoted down like any other change).
+
+```mermaid
+gitGraph
+    commit id: "baseline"
+    branch pre-production
+    branch production
+    checkout main
+    branch feature/f1-metric
+    commit id: "add F1 metric"
+    checkout main
+    merge feature/f1-metric id: "PR: feature -> main"
+    checkout pre-production
+    merge main id: "PR: promote to pre-prod"
+    checkout production
+    merge pre-production id: "PR: release" tag: "v1.0.0"
+```
+
+| branch | environment | who merges into it |
+|---|---|---|
+| `feature/*` | developer | — |
+| `main` | development / CI | PR from `feature/*` |
+| `pre-production` | staging – model validated here | PR from `main` |
+| `production` | serving – tagged releases | PR from `pre-production` |
+
+```bash
+# 1. feature -> main
+git switch -c feature/f1-metric main
+# ...edit, python mlops/src/train.py, dvc add mlops/model.pkl...
+git commit -am "feature: report macro F1" && dvc push -r mlopsstorage
+git push -u origin feature/f1-metric
+gh pr create --base main --head feature/f1-metric
+gh pr merge --merge --delete-branch
+
+# 2. main -> pre-production (validate the model on staging)
+gh pr create --base pre-production --head main --title "Promote main to pre-production"
+gh pr merge --merge
+
+# 3. pre-production -> production, then tag the release
+gh pr create --base production --head pre-production --title "Release v1.0.0"
+gh pr merge --merge
+git switch production && git pull && git tag -a v1.0.0 -m "Release v1.0.0" && git push origin v1.0.0
+
+# deploy exactly what production points to
+git switch production && dvc pull -r mlopsstorage
+```
+
+Because `model.pkl.dvc` travels with the code, each environment branch pins
+an exact model: `git switch pre-production && dvc checkout` gives the staging
+model, `git switch production && dvc checkout` gives the released one.
+
 ## Time travel (git checkout + dvc checkout)
 
 ```bash
