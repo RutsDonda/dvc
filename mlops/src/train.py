@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,12 +30,14 @@ def main():
         random_state=params["random_state"],
     )
     model.fit(X_train, y_train)
-    acc = accuracy_score(y_test, model.predict(X_test))
+    y_pred = model.predict(X_test)
+    acc = accuracy_score(y_test, y_pred)
+    f1 = f1_score(y_test, y_pred, average="macro")
 
     with open(ROOT / "model.pkl", "wb") as f:
         pickle.dump(model, f)
 
-    metrics = {"accuracy": round(acc, 4), **params}
+    metrics = {"accuracy": round(acc, 4), "f1_macro": round(f1, 4), **params}
     (ROOT / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics))
 
