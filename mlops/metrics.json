@@ -1,7 +1,7 @@
 {
-  "accuracy": 0.9667,
+  "accuracy": 0.9,
   "test_size": 0.2,
   "random_state": 42,
   "n_estimators": 50,
-  "max_depth": 3
+  "max_depth": 5
 }
