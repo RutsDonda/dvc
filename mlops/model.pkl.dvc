@@ -1,0 +1,5 @@
+outs:
+- md5: 1588a2145b7a740a1e401b37d9a275f9
+  size: 57325
+  hash: md5
+  path: model.pkl
